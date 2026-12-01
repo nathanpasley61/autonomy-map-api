@@ -2,6 +2,7 @@
 from fastapi import FastAPI, HTTPException
 from routing import find_route, roads
 from models import VehicleObservation
+from database import get_vehicle_observations
 
 
 app = FastAPI(title="Autonomy Map API")
@@ -34,9 +35,24 @@ def get_route(start: str, destination: str):
         "path": path
     }
 
+
 @app.post("/observations")
 def create_observation(observation: VehicleObservation):
     return {
         "message": "Observation accepted",
         "observation": observation.model_dump()
+    }
+
+
+@app.get("/observations/{vehicle_id}")
+def read_vehicle_observations(vehicle_id: str):
+    rows = get_vehicle_observations(vehicle_id)
+
+    return {
+        "vehicle_id": vehicle_id,
+        "count": len(rows),
+        "observations": [
+            {"vehicle_id": row[0], "speed_mps": row[1]}
+            for row in rows
+        ]
     }
