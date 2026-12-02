@@ -30,3 +30,34 @@ def get_vehicle_observations(vehicle_id):
             )
 
             return cursor.fetchall()
+
+
+def insert_observation(observation):
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO vehicle_observations
+                    (vehicle_id, speed_mps, location)
+                VALUES
+                    (
+                        %s,
+                        %s,
+                        ST_SetSRID(
+                            ST_MakePoint(%s, %s),
+                            4326
+                        )
+                    )
+                RETURNING id
+                """,
+                (
+                    observation.vehicle_id,
+                    observation.speed_mps,
+                    observation.longitude,
+                    observation.latitude
+                )
+            )
+
+            new_id = cursor.fetchone()[0]
+
+            return new_id

@@ -1,6 +1,7 @@
 
 from fastapi.testclient import TestClient
 from main import app
+from database import get_connection
 
 
 client = TestClient(app)
@@ -52,8 +53,8 @@ def test_valid_observation():
     }
     )
 
-    assert response.status_code == 200
-    assert response.json()["message"] == "Observation accepted"
+    assert response.status_code == 201
+    assert response.json()["message"] == "Observation stored"
 
 
 def test_invalid_latitude():
@@ -83,3 +84,51 @@ def test_negative_speed():
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body", "speed_mps"]
+
+
+def test_post_observation_persists():
+    payload = {
+        "vehicle_id": "AV-TEST-999",
+        "latitude": 30.2672,
+        "longitude": -97.7431,
+        "speed_mps": 12.5
+    }
+
+    created_id = None
+
+    try:
+        # 1. Submit an observation through the API
+        response = client.post("/observations", json=payload)
+
+        assert response.status_code == 201
+
+        created_id = response.json()["id"]
+
+        # 2. Verify the record exists in PostgreSQL
+        with get_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT vehicle_id, speed_mps
+                    FROM vehicle_observations
+                    WHERE id = %s
+                    """,
+                    (created_id,)
+                )
+
+                row = cursor.fetchone()
+
+        assert row == ("AV-TEST-999", 12.5)
+
+    finally:
+        # 3. Clean up our test record
+        if created_id is not None:
+            with get_connection() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        DELETE FROM vehicle_observations
+                        WHERE id = %s
+                        """,
+                        (created_id,)
+                    )
