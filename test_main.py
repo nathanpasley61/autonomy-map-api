@@ -132,3 +132,30 @@ def test_post_observation_persists():
                         """,
                         (created_id,)
                     )
+
+def test_nearby_observations():
+    response = client.get(
+        "/observations/nearby",
+        params={
+            "latitude": 30.2672,
+            "longitude": -97.7431,
+            "radius_m": 500
+        }
+    )
+
+    assert response.status_code == 200
+    assert "count" in response.json()
+    assert "observations" in response.json()
+
+
+def test_nearby_invalid_radius():
+    response = client.get(
+        "/observations/nearby",
+        params={
+            "latitude": 30.2672,
+            "longitude": -97.7431,
+            "radius_m": -100
+        }
+    )
+
+    assert response.status_code == 422

@@ -4,6 +4,8 @@ from routing import find_route, roads
 from models import VehicleObservation
 from database import get_vehicle_observations
 from database import insert_observation
+from fastapi import FastAPI, HTTPException, Query
+from database import get_nearby_observations
 
 
 app = FastAPI(title="Autonomy Map API")
@@ -37,14 +39,19 @@ def get_route(start: str, destination: str):
     }
 
 
-@app.post("/observations", status_code=201)
-def create_observation(observation: VehicleObservation):
-    ob_id = insert_observation(observation)
+@app.get("/observations/nearby")
+def nearby_observations(
+    latitude: float = Query(ge=-90, le=90),
+    longitude: float = Query(ge=-180, le=180),
+    radius_m: float = Query(gt=0, le=100000)
+):
+    observations = get_nearby_observations(
+        latitude, longitude, radius_m
+    )
 
     return {
-        "message": "Observation stored",
-        "id": ob_id,
-        "observation": observation.model_dump()
+        "count": len(observations),
+        "observations": observations
     }
 
 
@@ -56,7 +63,21 @@ def read_vehicle_observations(vehicle_id: str):
         "vehicle_id": vehicle_id,
         "count": len(rows),
         "observations": [
-            {"vehicle_id": row[0], "speed_mps": row[1]}
+            {
+                "vehicle_id": row[0],
+                "speed_mps": row[1]
+            }
             for row in rows
         ]
+    }
+
+
+@app.post("/observations", status_code=201)
+def create_observation(observation: VehicleObservation):
+    ob_id = insert_observation(observation)
+
+    return {
+        "message": "Observation stored",
+        "id": ob_id,
+        "observation": observation.model_dump()
     }

@@ -61,3 +61,43 @@ def insert_observation(observation):
             new_id = cursor.fetchone()[0]
 
             return new_id
+
+
+def get_nearby_observations(latitude, longitude, radius_m):
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    id,
+                    vehicle_id,
+                    speed_mps,
+                    ST_Y(location) AS latitude,
+                    ST_X(location) AS longitude
+                FROM vehicle_observations
+                WHERE ST_DWithin(
+                    location::geography,
+                    ST_SetSRID(
+                        ST_MakePoint(%s, %s),
+                        4326
+                    )::geography,
+                    %s
+                )
+                ORDER BY id
+                """,
+                (longitude, latitude, radius_m)
+            )
+
+            rows = cursor.fetchall()
+
+            return [
+                {
+                    "id": row[0],
+                    "vehicle_id": row[1],
+                    "speed_mps": row[2],
+                    "latitude": row[3],
+                    "longitude": row[4]
+                }
+                for row in rows
+            ]
+
