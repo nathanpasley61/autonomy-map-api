@@ -1,5 +1,4 @@
-fastapi
-uvicorn
-psycopg[binary]
-pytest
-httpx
+# Runtime dependencies, pinned to the versions the test suite was run with.
+fastapi==0.165.2
+uvicorn==0.56.0
+psycopg[binary]==3.3.9
